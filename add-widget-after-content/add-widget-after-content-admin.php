@@ -91,8 +91,11 @@ if ( !class_exists( 'AddWidgetAfterContentAdmin' ) ) {
 				'awac_basic'
 			);
 			register_setting(
-				'awac_basic', 
-				'all_post_categories'
+				'awac_basic',
+				'all_post_categories',
+				array(
+					'sanitize_callback' => array($this, 'awacSanitizeCheckboxOptions'),
+				)
 			);
 
 			add_settings_field(
@@ -103,8 +106,11 @@ if ( !class_exists( 'AddWidgetAfterContentAdmin' ) ) {
 				'awac_basic'
 			);
 			register_setting(
-				'awac_basic', 
-				'all_post_types'
+				'awac_basic',
+				'all_post_types',
+				array(
+					'sanitize_callback' => array($this, 'awacSanitizeCheckboxOptions'),
+				)
 			);
 			add_settings_field(
 				'all_post_formats', 
@@ -115,8 +121,11 @@ if ( !class_exists( 'AddWidgetAfterContentAdmin' ) ) {
 				
 			);
 			register_setting(
-				'awac_basic', 
-				'all_post_formats'
+				'awac_basic',
+				'all_post_formats',
+				array(
+					'sanitize_callback' => array($this, 'awacSanitizeCheckboxOptions'),
+				)
 			);
 
 			add_settings_field(
@@ -130,15 +139,54 @@ if ( !class_exists( 'AddWidgetAfterContentAdmin' ) ) {
 			);
 			register_setting(
 				'awac_basic',
-				'awac_priority'
+				'awac_priority',
+				array(
+					'sanitize_callback' => array($this, 'awacSanitizePriority'),
+				)
 			);
 
 		}
 
+		/**
+		 * Sanitize checkbox array settings (post categories, types, formats).
+		 * Each value must be an integer 0 or 1.
+		 *
+		 * @param mixed $input Raw option value
+		 * @return array Sanitized array of 0/1 values
+		 */
+		public function awacSanitizeCheckboxOptions( $input ) {
+			$sanitized = array();
+			if ( is_array( $input ) ) {
+				foreach ( $input as $key => $value ) {
+					$sanitized[ sanitize_text_field( $key ) ] = absint( $value ) ? 1 : 0;
+				}
+			}
+			return $sanitized;
+		}
+
+		/**
+		 * Sanitize the widget priority field.
+		 * Value must be an integer between 1 and 100.
+		 *
+		 * @param mixed $input Raw option value
+		 * @return int Sanitized priority
+		 */
+		public function awacSanitizePriority( $input ) {
+			return min( max( absint( $input ), 1 ), 100 );
+		}
+
+		/**
+		 * Placeholder for a future styles settings section.
+		 * Currently unused; kept for extension.
+		 */
 		public function awac_styles_section_display(){
 
 		}
 
+		/**
+		 * Placeholder for a future addon settings section.
+		 * Currently unused; kept for extension.
+		 */
 		public function awac_addon_section_display(){
 
 		}

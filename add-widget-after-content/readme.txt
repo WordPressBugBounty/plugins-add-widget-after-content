@@ -3,8 +3,8 @@ Contributors: apintop
 Donate link: https://paypal.me/arelthia?country.x=US&locale.x=en_US
 Tags: posts, widget
 Requires at least: 4.9
-Tested up to: 7.0
-Stable tag: 2.5.4
+Tested up to: 7.2
+Stable tag: 2.6
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -63,12 +63,22 @@ The widget area will not show on the pages that you have set to be the front pag
 
 1. Widget After Content Settings Page  
 2. Add a widget to the After Content sidebar
-3. Remove widget after content for a post
-
+3. Remove widget after content for a post in classic editor
+4. Remove widget after content for a post in block editor
 
 
 == ChangeLog ==
 
+= 2.6.0 =
+*  Escape widget output
+*  Add nonce verification
+*  Remove discouraged load_plugin_textdomain() call
+*  Rename sanitize callbacks to awacSanitizeCheckboxOptions and awacSanitizePriority
+*  Rename plugin_locale hook to awac_plugin_locale
+*  Remove ps_ prefix from hooks in partials/awac-options-display.php
+*  Rename $section to $awac_section
+*  Prevent direct access to awac-options-display.php
+*  Move hide-widget checkbox into the block editor settings sidebar (classic metabox kept for non-block-editor screens)
 = 2.5.4 =
 *  bump - No functional changes
 = 2.5.3 =

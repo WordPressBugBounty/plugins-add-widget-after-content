@@ -1,5 +1,9 @@
 <?php
 
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
 /**
  * Admin settings page
  *
@@ -16,7 +20,7 @@
     <div class="wrap">
     <h2><span class="dashicons dashicons-admin-settings"></span><?php esc_html_e('Add Widget After Content Options', 'add-widget-after-content') ?></h2>
     <hr/>
-<?php do_action( 'ps_awac_settings_top' ); ?>
+<?php do_action( 'awac_settings_top' ); ?>
 
     
         <a class="nav-tab nav-tab-active">General</a>
@@ -35,8 +39,8 @@
                                 <?php
                                 wp_nonce_field('awac-options-nonce', 'awac_options_nonce');
                                 settings_fields( 'awac_basic' );
-                                $section = 'awac-options';
-                                do_settings_sections( $section );
+                                $awac_section = 'awac-options';
+                                do_settings_sections( $awac_section );
                                 submit_button();
                                 ?>
                             </form>
@@ -49,5 +53,5 @@
             </div>
         </div>
     </div>
-        <?php do_action( 'ps_awac_settings_bottom' ); ?>
+        <?php do_action( 'awac_settings_bottom' ); ?>
     </div>

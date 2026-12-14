@@ -1,0 +1,12 @@
+{
+	"name": "add-widget-after-content",
+	"version": "2.6.0",
+	"private": true,
+	"scripts": {
+		"start": "wp-scripts start",
+		"build": "wp-scripts build"
+	},
+	"devDependencies": {
+		"@wordpress/scripts": "37.3.0"
+	}
+}

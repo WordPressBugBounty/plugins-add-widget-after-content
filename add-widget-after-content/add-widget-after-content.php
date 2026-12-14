@@ -7,14 +7,14 @@
  * @author    Arelthia Phillips
  * @license   GPL-3.0+
  * @link      https://arelthiaphillips.com/products/add-widget-after-content/
- * @copyright Copyright (C) 2014-2020 Arelthia Phillips
+ * @copyright Copyright (C) 2014-2027 Arelthia Phillips
  *
  * Plugin Name: 		Add Widget After Content
  * Description: 		This plugin adds a widget area after post content before the comments. You can also tell it not to display on a specific post or post format. 
  * Plugin URI: 			https://wordpress.org/plugins/add-widget-after-content/
  * Author: 				Arelthia Phillips
  * Author URI: 			https://arelthiaphillips.com
- * Version: 			2.5.4
+ * Version: 			2.6
  * License: 			GPL-3.0+
  * License URI:       	http://www.gnu.org/licenses/gpl-3.0.html
  * Text Domain: 		add-widget-after-content
@@ -49,7 +49,7 @@ if ( !class_exists( 'AddWidgetAfterContent' ) ) {
 		 * @var      string
 		 */
 		protected $plugin_slug = 'add-widget-after-content';
-		protected $plugin_version = '2.5.4';
+		protected $plugin_version = '2.6';
 		protected $settings;
 		/**
 		 * Initialize the plugin 
@@ -59,9 +59,11 @@ if ( !class_exists( 'AddWidgetAfterContent' ) ) {
 		function __construct() {
 
 			add_action( 'init', array( $this, 'load_textdomain' ) );
+			add_action( 'init', array( $this, 'registerPostMeta' ) );
 			add_action(	'widgets_init', array( $this,'register_sidebar'));
 			add_action( 'add_meta_boxes', array( $this,'after_content_create_metabox') );
 			add_action( 'save_post', array( $this,'after_content_save_meta') );
+			add_action( 'enqueue_block_editor_assets', array( $this,'enqueueBlockEditorAssets' ) );
 			add_filter(	'the_content', array( $this,'insert_after_content'), $this->get_content_filter_priority());
 			$this->settings = new AddWidgetAfterContentAdmin($this->plugin_slug, $this->plugin_version );
 		}
@@ -96,6 +98,105 @@ if ( !class_exists( 'AddWidgetAfterContent' ) ) {
 
             // Ensure that the priority is an integer.
             return (int) $priority;
+		}
+
+		/**
+		 * Register _awac_hide_widget post meta so it is exposed to the REST API
+		 * and can be edited from the block editor sidebar.
+		 */
+		public function registerPostMeta() {
+			if ( ! function_exists( 'register_post_meta' ) ) {
+				return;
+			}
+			register_post_meta( '', '_awac_hide_widget', array(
+				'type'              => 'boolean',
+				'single'            => true,
+				'default'           => false,
+				'show_in_rest'      => true,
+				'sanitize_callback' => 'rest_sanitize_boolean',
+				'auth_callback'     => function() {
+					return current_user_can( 'edit_posts' );
+				},
+			) );
+		}
+
+		/**
+		 * Enqueue the block editor sidebar panel script.
+		 */
+		public function enqueueBlockEditorAssets() {
+			$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+			if ( ! $screen || 'post' !== $screen->base ) {
+				return;
+			}
+
+			$context = $this->getBlockEditorPostContext();
+
+			$exclude_type   = (array) get_option( 'all_post_types', array() );
+			$exclude_format = (array) get_option( 'all_post_formats', array() );
+
+			if ( ! $context['uses_block_editor']
+				|| isset( $exclude_type[ $context['post_type'] ] )
+				|| isset( $exclude_format[ $context['format'] ] )
+			) {
+				return;
+			}
+
+			$asset = require_once AWAC_PLUGIN_DIR . 'build/index.asset.php';
+
+			wp_enqueue_script(
+				'awac-settings',
+				plugins_url( 'build/index.js', AWAC_PLUGIN_FILE ),
+				$asset['dependencies'],
+				$asset['version']
+			);
+
+			if ( file_exists( AWAC_PLUGIN_DIR . 'build/index.css' ) ) {
+				wp_enqueue_style(
+					'awac-settings',
+					plugins_url( 'build/index.css', AWAC_PLUGIN_FILE ),
+					array(),
+					$asset['version']
+				);
+			}
+
+			wp_localize_script( 'awac-settings', 'awacSettings', array(
+				'excludedPostTypes'   => array_keys( $exclude_type ),
+				'excludedPostFormats' => array_keys( $exclude_format ),
+				'strings'             => array(
+					'title'   => __( 'Widget After Content', 'add-widget-after-content' ),
+					'label'   => __( 'Remove widget after content for this post.', 'add-widget-after-content' ),
+					'enable'  => __( 'Yes', 'add-widget-after-content' ),
+				),
+			) );
+		}
+
+		/**
+		 * Resolve the post type, format, and block editor usage for the
+		 * post being edited in the block editor.
+		 *
+		 * @return array
+		 */
+		private function getBlockEditorPostContext() {
+			$post_id = filter_input( INPUT_GET, 'post', FILTER_VALIDATE_INT ) ?: 0;
+			$post    = $post_id ? get_post( $post_id ) : null;
+
+			if ( $post ) {
+				return array(
+					'post_type'         => $post->post_type,
+					'format'            => get_post_format( $post ) ?: 'standard',
+					'uses_block_editor' => function_exists( 'use_block_editor_for_post' )
+						&& use_block_editor_for_post( $post ),
+				);
+			}
+
+			$post_type = sanitize_key( (string) filter_input( INPUT_GET, 'post_type' ) ) ?: 'post';
+
+			return array(
+				'post_type'         => $post_type,
+				'format'            => 'standard',
+				'uses_block_editor' => function_exists( 'use_block_editor_for_post_type' )
+					&& use_block_editor_for_post_type( $post_type ),
+			);
 		}
 
 		/**
@@ -216,6 +317,10 @@ if ( !class_exists( 'AddWidgetAfterContent' ) ) {
 
 			// If not an excluded post type and not an excluded post format
 			if ( ! isset( $exclude_type[$post_type] ) && ! isset( $exclude_format[$format] ) ) {
+				if ( function_exists( 'use_block_editor_for_post_type' ) && use_block_editor_for_post_type( $post_type ) ) {
+					// The block editor sidebar panel handles this instead.
+					return;
+				}
 				add_meta_box( 'ps-meta', 'Widget After Content', array( $this, 'after_content_metabox' ), $post_type , 'normal', 'high' );
 			} else {
 				remove_meta_box( 'ps-meta', $post_type, 'normal' );
@@ -236,29 +341,34 @@ if ( !class_exists( 'AddWidgetAfterContent' ) ) {
 			$html .= ' ' . esc_attr( $status) . ' /> ' ;
 			$html .= '</p>';
 
-			echo apply_filters( 'awac_metabox_content', $html );
+			$allowed_html = wp_kses_allowed_html( 'post' );
+			$allowed_html['input'] = array(
+				'type'    => true,
+				'name'    => true,
+				'value'   => true,
+				'id'      => true,
+				'class'   => true,
+				'checked' => true,
+			);
+
+			echo wp_kses( apply_filters( 'awac_metabox_content', $html ), $allowed_html );
 		}
 
 
 		/**
 		 * Saves _awac_hide_widget when the post is saved
 		 * @param  int $post_id the id of the current post being saved
-		 * @throws Exception if $_POST is not set
 		 */
 		public function after_content_save_meta( $post_id) {
-			
-			if ( ! isset( $_POST ) ) {
-				return;
-			}
 
-			$nonce = isset( $_POST['awac_meta_metabox_nonce'] ) ? stripslashes( $_POST['awac_meta_metabox_nonce'] ) : '';
-			
+			$nonce = isset( $_POST['awac_meta_metabox_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['awac_meta_metabox_nonce'] ) ) : '';
+
 			if ( ! wp_verify_nonce( $nonce, 'awac_save_meta' ) ) {
 				return;
 			}
 
 		    $value = isset( $_POST['ps_hide_widget'] )
-		        ? (bool) $_POST['ps_hide_widget']
+		        ? (bool) sanitize_text_field( wp_unslash( $_POST['ps_hide_widget'] ) )
 		        : false;
 
 		    update_post_meta( $post_id, '_awac_hide_widget', $value );
@@ -277,7 +387,7 @@ if ( !class_exists( 'AddWidgetAfterContent' ) ) {
 				return;
 			}
 
-			$locale = apply_filters( 'plugin_locale', get_locale(), $domain );
+			$locale = apply_filters( 'awac_plugin_locale', get_locale(), $domain );
 
 			$plugin_dir = plugin_dir_path( dirname( __FILE__ ) );
 			if ( ! is_dir( $plugin_dir ) || ! is_readable( $plugin_dir ) ) {
@@ -285,7 +395,6 @@ if ( !class_exists( 'AddWidgetAfterContent' ) ) {
 			}
 
 			load_textdomain( $domain, trailingslashit( WP_LANG_DIR ) . $domain . '/' . $domain . '-' . $locale . '.mo' );
-			load_plugin_textdomain( $domain );
 
 		}
 
